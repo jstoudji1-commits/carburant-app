@@ -51,15 +51,31 @@ def render(s, h, path, phase=0):
     write(65, y, TITLES[s["k"]].upper(), 38, GREEN)
     write(61, y + 66, s["zone"], 65)
     y += 165
-    d.rounded_rectangle((48, y, 1032, y + 164), 38, INK)
+    k = s["k"]
+    background = GREEN if k in (1, 4, 8) else INK
+    d.rounded_rectangle((48, y, 1032, y + 164), 38, background)
     d.rounded_rectangle((48, y + 42, 62, y + 122), 7, "#93d349")
-    write(90, y + 46, s["headline"], 76, "white", 900)
+    # Repères visuels propres à chaque rubrique.
+    badge = ("", "N°1", "TOP 5", "A / B", "↓", "FR", "TOP 3", "A → B", "VEN", "7 J")[k]
+    if badge:
+        d.rounded_rectangle((794, y + 28, 1000, y + 136), 24, "#f3f6ef")
+        write(820, y + 60, badge, 42, INK, 154)
+    write(90, y + 46, s["headline"], 76, "white", 680 if badge else 900)
     y += 194
     step = (h - 221 - y) // len(s["lines"])
     for n, line in enumerate(s["lines"]):
-        if s["k"] in [2, 6]:
+        if k in [2, 6] and not line.startswith("Sur "):
             write(66, y + 6, str(n + 1).zfill(2), 30, GREEN)
             write(134, y + 6, line, 36, INK, 876)
+        elif k in (3, 7) and n < 2:
+            d.ellipse((66, y, 114, y + 48), fill=INK)
+            write(79, y + 12, "AB"[n], 28, "white", 30)
+            write(132, y + 6, line, 38, INK, 877)
+        elif k == 8 and n == 2:
+            for i, amount in enumerate(line.split("   •   ")):
+                left = 66 + 318 * i
+                d.rounded_rectangle((left, y - 3, left + 306, y + 51), 14, "#dcebd0")
+                write(left + 12, y + 10, amount, 30, INK, 282)
         else:
             write(68, y + 6, line, 40, GREEN if n == 0 else INK)
         y += step
