@@ -1,0 +1,20 @@
+name: OptiPlein marketing
+on:
+  schedule:
+    - cron: '*/15 * * * *'
+  workflow_dispatch:
+permissions: {}
+concurrency: optiplein-marketing
+jobs:
+  tick:
+    if: github.ref == 'refs/heads/main' && vars.MARKETING_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 14
+    steps:
+      - name: Vérifier les créneaux à Paris
+        env:
+          URL: ${{ secrets.MARKETING_URL }}
+          TOKEN: ${{ secrets.MARKETING_CRON }}
+        run: |
+          curl --proto '=https' --fail --silent --show-error --max-time 780 \
+            -X POST -H "Authorization: Bearer $TOKEN" "$URL/tick"
