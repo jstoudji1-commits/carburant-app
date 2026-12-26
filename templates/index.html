@@ -13953,14 +13953,22 @@ var dernierePositionGpsRecue = 0;
 var gpsPermissionRefusee = false;
 var minuteurRepriseGps = null;
 
-function afficherPositionGpsMinimale(position) {
+function afficherPositionGpsMinimale(position, secours) {
     var coordonnees = [position.coords.latitude, position.coords.longitude];
     if (!marqueurUtilisateur) {
         marqueurUtilisateur = L.marker(coordonnees, {
             icon: L.divIcon({html:'<div class="gps-position-arrow"><span></span></div>',
                 className:'gps-user-marker', iconSize:[46,46], iconAnchor:[23,23]})
         }).addTo(map).bindPopup("Vous êtes ici");
-    } else {
+    } else if (secours) {
+        // Le secours reprend la main uniquement si le traitement normal échoue.
+        // Sinon seule l'animation déplace le marqueur, sans retour au GPS brut.
+        if (animationPositionUtilisateur !== null) {
+            cancelAnimationFrame(animationPositionUtilisateur);
+            animationPositionUtilisateur = null;
+        }
+        cibleAnimationPositionUtilisateur = null;
+        instantDerniereTramePositionUtilisateur = 0;
         marqueurUtilisateur.setLatLng(coordonnees);
     }
     if (premierCentrageUtilisateur) {
@@ -14323,6 +14331,7 @@ function traiterPositionGps(position) {
 
             } catch (erreur) {
                 // Le marqueur GPS reste visible même si un calcul annexe échoue.
+                afficherPositionGpsMinimale(position, true);
                 console.warn("Traitement GPS secondaire indisponible", erreur);
             }
 
