@@ -1,0 +1,37 @@
+<!doctype html><html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>OptiPlein • Studio marketing</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;max-width:1180px;padding:24px;color:#293e47;background:#f3f6ef;font:16px/1.5 system-ui}header,nav,.row{display:flex;align-items:center;gap:14px;flex-wrap:wrap}header{justify-content:space-between}a,summary{color:#396918;font-weight:650;cursor:pointer}h1{font-size:clamp(28px,5vw,46px);letter-spacing:-.04em;margin-bottom:8px}article,section{background:white;border-radius:20px;padding:20px;margin:12px 0;overflow-wrap:anywhere;min-width:0}section{background:#293e47;color:white}button,input,textarea,select{font:inherit;border:1px solid #becbbb;padding:10px;border-radius:10px;max-width:100%}input:not([type=checkbox]),textarea,select{display:block;width:100%}button{background:#3e711b;color:white;cursor:pointer;font-weight:650;border:0;margin:5px 0}.danger{background:#ad3131}form{margin:0}label{display:block;padding:6px 0}input[type=checkbox]{accent-color:#487e21;width:19px;height:19px;vertical-align:middle}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(310px,100%),1fr));gap:14px}small{color:#4b6269}video,.poster{width:100%;border-radius:14px;max-height:490px}p{white-space:pre-line}details{margin:8px 0}.help{font-size:.88rem}nav{margin:24px 0}
+</style>
+{% macro token() %}<input type=hidden name=csrf value="{{csrf}}">{% endmacro %}
+{% macro help(t) %}<details class=help><summary title="{{t}}">ⓘ Aide</summary>{{t}}</details>{% endmacro %}
+<header><img width="206" src="/logo" alt="OptiPlein"><form method=post>{{token()}}<button class=danger name=action value=stop>Arrêt d’urgence</button> {% if stop %}<button name=action value=resume>Reprendre</button>{% endif %}</form></header>
+<nav><a href="#calendar">Calendrier</a><a href="#gallery">Galerie</a><a href="#settings">Réglages</a><a href="#history">Historique</a></nav>
+<section><b>STUDIO MARKETING &nbsp; / &nbsp; {{today.strftime('%d.%m.%Y')}}</b><h1>{{'Diffusion suspendue' if stop else c.mode|capitalize}}</h1>
+{{'Accès réel autorisé' if live else 'Verrou technique actif'}} · {{c.nets|length}} réseau(x) · {{jobs|length}} créations affichées
+<p>{{notice}}</p><form method=post>{{token()}}<button name=action value=generate>Générer des aperçus</button> <a style="color:white" href="/">Actualiser</a></form>Les aperçus hors planning ne sont jamais envoyés.</section>
+<h2 id=calendar>Calendrier • Paris</h2>
+<article>{% for day in range(7) %}{% set date=today.fromordinal(today.toordinal()+day) %}
+<div class=row><b>{{date.strftime('%d/%m')}}</b>{% for k in plan(date) %}<span>{{c.times[loop.index0]}} · {{'Collecte' if loop.first else titles[k] if k!=none else 'Vidéo'}}</span>{% endfor %}</div><hr>{% endfor %}</article>
+<h2 id=gallery>Galerie</h2><div class=grid>
+{% for j,s in jobs %}<article><b>{{j.day}} · {{c.times[j.slot] if j.slot>0 else 'Aperçu'}}</b><p>{{titles[s.k]}} • {{s.zone}}</p>
+{% set base='/media/'+j.id+'/' %}<img loading=lazy class=poster src="{{base}}1080.png" alt="{{s.headline}}">
+<details><summary>Vidéo et description</summary><video preload=none controls src="{{base}}short.mp4"></video><p>{{caption(s,'social')}}</p></details>
+<div class=row>{% for name in ['1080.png','1350.png','1920.png','short.mp4'] %}<a href="{{base+name}}?dl">{{name}}</a>{% endfor %}</div>
+{% if j.slot>0 %}{% if j.approved %}Validé{% else %}<form method=post>{{token()}}<input type=hidden name=id value="{{j.id}}">Réseaux configurés · {{c.nets|join(', ')}}<br><button name=action value=approve>Valider ce contenu et son envoi{% if 'tiktok' in c.nets %} en brouillon sur TikTok{% endif %}</button></form>{% endif %}{% endif %}</article>
+{% else %}<article>Aucune création. Choisissez vos zones et lancez la génération.</article>{% endfor %}</div>
+<h2 id=settings>Réglages</h2><form method=post>{{token()}}<div class=grid>
+<article><h3>Ciblage</h3>
+{% for key,title,hint in [('cities','Villes','Séparer par des virgules. Respecter les accents.'),('deps','Départements','Deux premiers chiffres du code postal. Filtre aussi les villes. Vide pour toutes les villes sélectionnées.'),('threshold','Économie minimale (€)','Sur 50 L pour les comparaisons et trajets.'),('cta','Appel à l’action','60 caractères maximum, sur tous les modèles.')] %}
+<label>{{title}}<input name={{key}} value="{{c[key]|join(', ') if key in ['cities','deps'] else c[key]}}"></label>{{help(hint)}}{% endfor %}
+<label>Grands trajets<textarea name=routes>{{c.routes|map('join','|')|join('\n')}}</textarea></label>{{help('Par ligne : trajet|ID référence|ID alternative|km supplémentaires aller-retour|L/100 km. Mesurer sur le parcours routier, à péages constants. Décimales avec point.')}}</article>
+<article><h3>Créations</h3>
+{% for key,choices,hint in [('fuels',fuels,'Seuls les prix disponibles et récents sont retenus.'),('models',titles,'Désactiver un modèle supprime son créneau si celui-ci lui est réservé.'),('nets',nets,'Seuls les réseaux cochés reçoivent le contenu. TikTok exige toujours une validation individuelle.')] %}
+{% for x in choices %}{% set value=loop.index0 if key=='models' else x %}<label><input type=checkbox name={{key}} value="{{value}}" {{'checked' if value in c[key]}}> {{x}}</label>{% if key=='models' %}<input aria-label="Appel personnalisé {{x}}" placeholder="Appel personnalisé (facultatif)" maxlength=60 name="cta{{value}}" value="{{c.custom.get(value|string,'')}}">{% endif %}{% endfor %}{{help(hint)}}<hr>{% endfor %}
+<label><input type=checkbox name=voice {{'checked' if c.voice}}>Voix française</label>{{help('Requiert espeak installé sur le serveur.')}}</article>
+<article><h3>Diffusion</h3><select aria-label="Mode" name=mode>{% for mode in ['simulation','manuel','automatique'] %}<option {{'selected' if c.mode==mode}}>{{mode}}</option>{% endfor %}</select>{{help('Simulation sans appel social. Manuel sur validation. Automatique soumis au verrou serveur. Toute modification invalide le planning déjà préparé.')}}
+<label>Plafond quotidien<input type=number min=1 max=3 name=limit value="{{c.limit}}"></label>{{help('Par réseau, y compris les tentatives incertaines et les simulations.')}}
+{% for title in ['Collecte','Bon plan / vendredi week-end','Comparaison','Vidéo / dimanche bilan'] %}<label>{{title}}<input type=time required name=time value="{{c.times[loop.index0]}}"></label>{{help('Heure de Paris, dans l’ordre croissant. Fenêtre de 45 minutes.')}}
+{% endfor %}<button name=action value=save>Enregistrer les réglages</button></article></div></form>
+<h2 id=history>Historique et résultats</h2>{% for e in events %}<article>{{e.day}} · créneau {{e.slot}} · {{e.net}} · <b>{{e.status}}</b> {{e.remote or ''}} {{e.metrics or ''}}
+{% if e.remote %}<form method=post>{{token()}}<input type=hidden name=id value="{{e.job}}"><input type=hidden name=net value="{{e.net}}"><button name=action value=stats>Relever les statistiques</button></form>{% endif %}</article>{% else %}Aucune tentative.{% endfor %}</html>
